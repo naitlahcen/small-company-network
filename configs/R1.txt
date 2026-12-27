@@ -1,0 +1,55 @@
+! R1 - Cisco 2901
+! Commands used in this lab. Passwords are for the lab only.
+
+enable
+configure terminal
+hostname R1
+
+! --- Basic security ---
+enable secret Lab-Admin123
+line console 0
+ password Lab-Console123
+ login
+ exit
+service password-encryption
+banner motd #Unauthorized access is prohibited! Lab project - see README#
+
+! --- Router-on-a-stick, DHCP relay ---
+interface g0/0
+ no shutdown
+interface g0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip helper-address 192.168.30.10
+interface g0/0.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip helper-address 192.168.30.10
+interface g0/0.30
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ exit
+
+! --- ACL: Accounting may reach SRV1, but not the IT computers ---
+ip access-list extended ACC-FILTER
+ permit ip 192.168.10.0 0.0.0.255 host 192.168.30.10
+ deny ip 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255
+ permit ip any any
+ exit
+interface g0/0.10
+ ip access-group ACC-FILTER in
+ exit
+
+! --- SSH, only from the IT network ---
+ip domain-name company.local
+username admin secret Lab-Admin123
+! Enter 2048 when asked for the key size
+crypto key generate rsa
+ip ssh version 2
+access-list 10 permit 192.168.30.0 0.0.0.255
+line vty 0 4
+ transport input ssh
+ login local
+ access-class 10 in
+end
+write memory

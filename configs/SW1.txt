@@ -1,0 +1,60 @@
+! SW1 - Cisco 2960
+! Commands used in this lab. Passwords are for the lab only.
+
+enable
+configure terminal
+hostname SW1
+
+! --- Basic security ---
+enable secret Lab-Admin123
+line console 0
+ password Lab-Console123
+ login
+ exit
+service password-encryption
+banner motd #Unauthorized access is prohibited! Lab project - see README#
+
+! --- VLANs ---
+vlan 10
+ name Accounting
+vlan 20
+ name Management
+vlan 30
+ name IT
+ exit
+
+! --- Access ports ---
+interface range fa0/1-2
+ switchport mode access
+ switchport access vlan 10
+interface range fa0/3-4
+ switchport mode access
+ switchport access vlan 20
+interface range fa0/5-7
+ switchport mode access
+ switchport access vlan 30
+
+! --- Trunk to R1 ---
+interface g0/1
+ switchport mode trunk
+
+! --- Management address ---
+interface vlan 30
+ ip address 192.168.30.2 255.255.255.0
+ no shutdown
+ exit
+ip default-gateway 192.168.30.1
+
+! --- SSH, only from the IT network ---
+ip domain-name company.local
+username admin secret Lab-Admin123
+! Enter 2048 when asked for the key size
+crypto key generate rsa
+ip ssh version 2
+access-list 10 permit 192.168.30.0 0.0.0.255
+line vty 0 15
+ transport input ssh
+ login local
+ access-class 10 in
+end
+write memory
